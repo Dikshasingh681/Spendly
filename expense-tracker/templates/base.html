@@ -57,10 +57,10 @@
             <span class="brand-icon">◈</span>
             <span class="footer-name">Spendly</span>
             <p class="footer-copy">Track every rupee. Own your finances.</p>
-            {# TODO: replace "#" with url_for('privacy') / url_for('terms') once those routes exist in app.py #}
+            {# TODO: replace "#" with url_for('privacy') once that route exists in app.py #}
             <nav class="footer-links" aria-label="Legal">
                 <a href="#">Privacy Policy</a>
-                <a href="#">Terms &amp; Conditions</a>
+                <a href="{{ url_for('terms') }}">Terms &amp; Conditions</a>
             </nav>
         </div>
     </footer>
