@@ -8,6 +8,29 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .footer-links {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 0.4rem 1.25rem;
+            margin-top: 0.6rem;
+            font-size: 0.8rem;
+        }
+        .footer-links a {
+            color: var(--ink-faint);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            padding: 0.25rem 0;
+            transition: color 0.2s ease, border-color 0.2s ease;
+        }
+        .footer-links a:hover,
+        .footer-links a:focus-visible {
+            color: var(--accent-2);
+            border-bottom-color: var(--accent-2);
+        }
+    </style>
     {% block head %}{% endblock %}
 </head>
 <body>
@@ -34,6 +57,11 @@
             <span class="brand-icon">◈</span>
             <span class="footer-name">Spendly</span>
             <p class="footer-copy">Track every rupee. Own your finances.</p>
+            {# TODO: replace "#" with url_for('privacy') / url_for('terms') once those routes exist in app.py #}
+            <nav class="footer-links" aria-label="Legal">
+                <a href="#">Privacy Policy</a>
+                <a href="#">Terms &amp; Conditions</a>
+            </nav>
         </div>
     </footer>
 
