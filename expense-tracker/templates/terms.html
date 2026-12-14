@@ -4,43 +4,62 @@
 
 {% block head %}
 <style>
+    /* Legal page — mirrors the landing page's hero, card and button styles */
     .legal {
-        max-width: 760px;
+        max-width: 800px;
         margin: 0 auto;
-        padding: 4rem 1.5rem 5rem;
-        color: var(--ink-soft);
-        line-height: 1.7;
+        padding: 5rem 2rem 6rem;
     }
+
+    /* Header: same badge / display title / subtitle as .hero */
+    .legal-header { margin-bottom: 2.5rem; }
     .legal-badge {
         display: inline-block;
         background: var(--accent-light);
         color: var(--accent);
         font-size: 0.75rem;
         font-weight: 600;
-        letter-spacing: 0.04em;
+        letter-spacing: 0.08em;
         text-transform: uppercase;
-        padding: 0.3rem 0.8rem;
+        padding: 0.35rem 0.85rem;
         border-radius: 999px;
-        margin-bottom: 1rem;
+        margin-bottom: 1.5rem;
     }
     .legal-title {
         font-family: var(--font-display);
         font-weight: 400;
-        font-size: clamp(2.2rem, 5vw, 3rem);
-        color: var(--ink);
+        font-size: clamp(2.5rem, 5vw, 3.5rem);
         line-height: 1.1;
-        margin-bottom: 0.5rem;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+        margin-bottom: 1.25rem;
+    }
+    .legal-title em {
+        font-style: italic;
+        color: var(--accent);
+    }
+    .legal-subtitle {
+        font-size: 1.05rem;
+        color: var(--ink-muted);
+        line-height: 1.7;
+        max-width: 560px;
+        margin-bottom: 1rem;
     }
     .legal-updated {
-        font-size: 0.85rem;
+        font-size: 0.8rem;
+        font-weight: 500;
         color: var(--ink-muted);
-        margin-bottom: 2.5rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
     }
+
+    /* Card: same surface as .mock-card */
     .legal-card {
         background: var(--paper-card);
         border: 1px solid var(--border);
         border-radius: var(--radius-lg);
         padding: 2.5rem;
+        box-shadow: 0 8px 40px rgba(0, 0, 0, 0.06);
     }
     .legal-card section + section {
         margin-top: 2rem;
@@ -48,34 +67,79 @@
         border-top: 1px solid var(--border-soft);
     }
     .legal-card h2 {
+        display: flex;
+        align-items: baseline;
+        gap: 0.75rem;
         font-family: var(--font-display);
         font-weight: 400;
-        font-size: 1.4rem;
+        font-size: 1.35rem;
         color: var(--ink);
-        margin-bottom: 0.6rem;
+        margin-bottom: 0.75rem;
+    }
+    .legal-num {
+        font-family: var(--font-body);
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--accent);
+        letter-spacing: 0.06em;
+    }
+
+    /* Body copy: same tone as .feature-body / .hero-subtitle */
+    .legal-card p,
+    .legal-card li {
+        font-size: 0.95rem;
+        color: var(--ink-muted);
+        line-height: 1.75;
     }
     .legal-card p + p,
     .legal-card p + ul,
     .legal-card ul + p { margin-top: 0.75rem; }
     .legal-card ul { padding-left: 1.25rem; }
-    .legal-card li + li { margin-top: 0.35rem; }
-    .legal-card a { color: var(--accent); }
+    .legal-card li + li { margin-top: 0.4rem; }
+    .legal-card li::marker { color: var(--accent); }
+
+    /* Links: same as .auth-switch a */
+    .legal a.legal-link {
+        color: var(--accent);
+        font-weight: 500;
+    }
+    .legal a.legal-link:hover { text-decoration: underline; }
+
+    /* Footer actions: reuse .btn-ghost from style.css */
+    .legal-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-top: 2.5rem;
+        font-size: 0.875rem;
+        color: var(--ink-muted);
+    }
+
     @media (max-width: 600px) {
-        .legal { padding: 2.5rem 1rem 3rem; }
+        .legal { padding: 3rem 1rem 4rem; }
         .legal-card { padding: 1.5rem; }
+        .legal-actions { flex-direction: column; text-align: center; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
 <article class="legal">
-    <div class="legal-badge">Legal</div>
-    <h1 class="legal-title">Terms &amp; Conditions</h1>
-    <p class="legal-updated">Last updated: December 14, 2026</p>
+    <header class="legal-header">
+        <div class="legal-badge">Legal</div>
+        <h1 class="legal-title">Terms &amp; <em>Conditions</em></h1>
+        <p class="legal-subtitle">
+            The ground rules for using Spendly — what you can expect from us,
+            and what we ask of you.
+        </p>
+        <p class="legal-updated">Last updated: December 14, 2026</p>
+    </header>
 
     <div class="legal-card">
         <section>
-            <h2>1. Acceptance of Terms</h2>
+            <h2><span class="legal-num">01</span>Acceptance of Terms</h2>
             <p>
                 By creating an account or using Spendly (the "Service"), you agree to be bound by
                 these Terms &amp; Conditions. If you do not agree with any part of these terms,
@@ -84,7 +148,7 @@
         </section>
 
         <section>
-            <h2>2. Use of Service</h2>
+            <h2><span class="legal-num">02</span>Use of Service</h2>
             <p>
                 Spendly is a personal expense tracking tool that helps you log expenses and
                 understand your spending. You agree to:
@@ -101,7 +165,7 @@
         </section>
 
         <section>
-            <h2>3. User Data</h2>
+            <h2><span class="legal-num">03</span>User Data</h2>
             <p>
                 You own the expense data you enter into Spendly. We store it so that the Service
                 can display your records and summaries back to you, and we do not sell your
@@ -115,7 +179,7 @@
         </section>
 
         <section>
-            <h2>4. Limitation of Liability</h2>
+            <h2><span class="legal-num">04</span>Limitation of Liability</h2>
             <p>
                 Spendly is provided "as is" and "as available", without warranties of any kind.
                 The Service is a record-keeping aid and does not provide financial, tax, or
@@ -129,13 +193,21 @@
         </section>
 
         <section>
-            <h2>5. Changes to Terms</h2>
+            <h2><span class="legal-num">05</span>Changes to Terms</h2>
             <p>
                 We may update these Terms &amp; Conditions from time to time. When we do, we will
                 revise the "Last updated" date at the top of this page. Continued use of the
                 Service after changes take effect means you accept the revised terms.
             </p>
         </section>
+    </div>
+
+    <div class="legal-actions">
+        <span>
+            Want to know how your data is handled?
+            <a href="{{ url_for('privacy') }}" class="legal-link">Read our Privacy Policy</a>
+        </span>
+        <a href="{{ url_for('landing') }}" class="btn-ghost">← Back to home</a>
     </div>
 </article>
 {% endblock %}
