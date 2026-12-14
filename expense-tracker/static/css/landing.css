@@ -84,6 +84,10 @@
     font-weight: 600;
     padding: 0.85rem 2.1rem;
     border-radius: 8px;
+    border: none;
+    font-family: var(--font-body);
+    line-height: inherit;
+    cursor: pointer;
     transition: background 0.2s, transform 0.2s;
 }
 
@@ -200,6 +204,77 @@
 .landing-hero__bar--food   { background: var(--lh-food); }
 .landing-hero__bar--travel { background: var(--lh-travel); }
 .landing-hero__bar--bills  { background: var(--lh-bills); }
+
+/* Video modal ("See how it works") --------------------------------- */
+
+body:has(.video-modal[open]) { overflow: hidden; }
+
+.video-modal {
+    width: min(900px, 92vw);
+    max-width: none;
+    margin: auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+    overflow: visible;
+}
+
+.video-modal::backdrop {
+    background: rgba(15, 15, 15, 0.75);
+    backdrop-filter: blur(3px);
+}
+
+.video-modal[open] { animation: video-modal-in 0.2s ease-out; }
+
+@keyframes video-modal-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to   { opacity: 1; transform: none; }
+}
+
+.video-modal__frame {
+    aspect-ratio: 16 / 9;
+    background: #000;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+
+.video-modal__frame iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.video-modal__close {
+    position: absolute;
+    top: -48px;
+    right: 0;
+    width: 38px;
+    height: 38px;
+    border: none;
+    border-radius: 50%;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+}
+
+.video-modal__close:hover {
+    background: var(--paper-card);
+    transform: scale(1.06);
+}
+
+.video-modal__close:focus-visible {
+    outline: 2px solid var(--lh-green, #1a9466);
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .video-modal[open] { animation: none; }
+}
 
 /* Responsive -------------------------------------------------------- */
 

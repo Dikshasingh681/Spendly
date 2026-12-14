@@ -1,3 +1,4 @@
+
 {% extends "base.html" %}
 
 {% block title %}Spendly — Track Every Rupee{% endblock %}
@@ -26,7 +27,7 @@
 
     <div class="landing-hero__actions">
         <a href="{{ url_for('register') }}" class="landing-hero__btn">Create free account</a>
-        <a href="#features" class="landing-hero__btn">See how it works</a>
+        <button type="button" class="landing-hero__btn" data-open-video aria-haspopup="dialog" aria-controls="video-modal">See how it works</button>
     </div>
 
     <div class="landing-hero__preview" role="img" aria-label="Example Spendly dashboard showing monthly spending, budget left, and spending by category">
@@ -73,6 +74,18 @@
             </div>
         </div>
     </div>
+
+    {# "See how it works" video modal. TODO: replace data-video-id with the real YouTube video ID #}
+    <dialog id="video-modal" class="video-modal" aria-label="How Spendly works video" data-video-id="M7lc1UVf-VE">
+        <button type="button" class="video-modal__close" aria-label="Close video">&times;</button>
+        <div class="video-modal__frame">
+            <iframe
+                title="How Spendly works"
+                src="about:blank"
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                allowfullscreen></iframe>
+        </div>
+    </dialog>
 </section>
 
 <section class="features">
@@ -103,4 +116,44 @@
     </div>
 </section>
 
+{% endblock %}
+
+{% block scripts %}
+<script>
+    (function () {
+        var modal = document.getElementById('video-modal');
+        var openBtn = document.querySelector('[data-open-video]');
+        if (!modal || !openBtn) return;
+
+        var closeBtn = modal.querySelector('.video-modal__close');
+        var iframe = modal.querySelector('iframe');
+        var videoId = modal.dataset.videoId;
+        var embedUrl = 'https://www.youtube-nocookie.com/embed/' + videoId + '?autoplay=1&rel=0';
+
+        openBtn.addEventListener('click', function () {
+            // Older browsers without <dialog>: open the video on YouTube instead.
+            if (typeof modal.showModal !== 'function') {
+                window.open('https://www.youtube.com/watch?v=' + videoId, '_blank', 'noopener');
+                return;
+            }
+            iframe.src = embedUrl;          // load (and autoplay) only when opened
+            modal.showModal();
+        });
+
+        closeBtn.addEventListener('click', function () {
+            modal.close();
+        });
+
+        // A click on the dark backdrop targets the <dialog> itself, not its content.
+        modal.addEventListener('click', function (event) {
+            if (event.target === modal) modal.close();
+        });
+
+        // Fires for every way of closing (button, backdrop, Esc key).
+        // Unloading the iframe stops the video so it can't keep playing.
+        modal.addEventListener('close', function () {
+            iframe.src = 'about:blank';
+        });
+    })();
+</script>
 {% endblock %}
