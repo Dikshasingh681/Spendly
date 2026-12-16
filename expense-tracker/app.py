@@ -28,11 +28,16 @@ with app.app_context():
 
 @app.route("/")
 def landing():
+    if session.get("user_id"):
+        return redirect(url_for("profile"))
     return render_template("landing.html")
 
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
+    if session.get("user_id"):
+        return redirect(url_for("profile"))
+
     if request.method == "GET":
         return render_template("register.html")
 
@@ -109,13 +114,57 @@ def privacy():
     return render_template("privacy.html")
 
 
+@app.route("/profile")
+def profile():
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    # Placeholder data — replaced by real queries in Step 5.
+    # Mirrors the demo expenses in database/db.py seed_db().
+    user = {
+        "name": "Demo User",
+        "email": "demo@spendly.com",
+        "initials": "DU",
+        "member_since": "January 2026",
+    }
+    stats = {
+        "total_spent": "₹5,437.00",
+        "transactions": 8,
+        "top_category": "Bills",
+    }
+    transactions = [
+        {"date": "15 Dec 2026", "description": "Dinner out", "category": "Food", "amount": "₹320.00"},
+        {"date": "13 Dec 2026", "description": "Gift wrap", "category": "Other", "amount": "₹200.00"},
+        {"date": "11 Dec 2026", "description": "New shoes", "category": "Shopping", "amount": "₹1,299.00"},
+        {"date": "09 Dec 2026", "description": "Movie tickets", "category": "Entertainment", "amount": "₹499.00"},
+        {"date": "07 Dec 2026", "description": "Pharmacy", "category": "Health", "amount": "₹650.00"},
+        {"date": "05 Dec 2026", "description": "Electricity bill", "category": "Bills", "amount": "₹1,899.00"},
+        {"date": "03 Dec 2026", "description": "Metro card recharge", "category": "Transport", "amount": "₹120.00"},
+        {"date": "01 Dec 2026", "description": "Groceries", "category": "Food", "amount": "₹450.00"},
+    ]
+    # pct = share of total spent, used for the progress bars.
+    categories = [
+        {"name": "Bills", "total": "₹1,899.00", "pct": 35},
+        {"name": "Shopping", "total": "₹1,299.00", "pct": 24},
+        {"name": "Food", "total": "₹770.00", "pct": 14},
+        {"name": "Health", "total": "₹650.00", "pct": 12},
+        {"name": "Entertainment", "total": "₹499.00", "pct": 9},
+        {"name": "Other", "total": "₹200.00", "pct": 4},
+        {"name": "Transport", "total": "₹120.00", "pct": 2},
+    ]
+
+    return render_template(
+        "profile.html",
+        user=user,
+        stats=stats,
+        transactions=transactions,
+        categories=categories,
+    )
+
+
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/profile")
-def profile():
-    return "Profile page — coming in Step 4"
 
 
 @app.route("/expenses/add")
