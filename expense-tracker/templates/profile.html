@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block title %}Profile · Spendly{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="profile-section">
+    <div class="profile-container">
+
+        <!-- User info card -->
+        <div class="profile-card profile-header">
+            <div class="profile-avatar" aria-hidden="true">{{ user.initials }}</div>
+            <div class="profile-identity">
+                <h1 class="profile-name">{{ user.name }}</h1>
+                <p class="profile-email">{{ user.email }}</p>
+                <p class="profile-since">Member since {{ user.member_since }}</p>
+            </div>
+            <a href="{{ url_for('add_expense') }}" class="btn-primary profile-action">+ Add expense</a>
+        </div>
+
+        <!-- Summary stats -->
+        <div class="stats-row">
+            <div class="profile-card stat-card">
+                <span class="stat-label">Total spent</span>
+                <span class="stat-value">{{ stats.total_spent }}</span>
+            </div>
+            <div class="profile-card stat-card">
+                <span class="stat-label">Transactions</span>
+                <span class="stat-value">{{ stats.transactions }}</span>
+            </div>
+            <div class="profile-card stat-card">
+                <span class="stat-label">Top category</span>
+                <span class="stat-value">{{ stats.top_category }}</span>
+            </div>
+        </div>
+
+        <div class="profile-grid">
+
+            <!-- Transaction history -->
+            <div class="profile-card">
+                <h2 class="section-title">Recent transactions</h2>
+                {% if transactions %}
+                <div class="table-wrap">
+                    <table class="txn-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Description</th>
+                                <th>Category</th>
+                                <th class="txn-amount">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for t in transactions %}
+                            <tr>
+                                <td class="txn-date">{{ t.date }}</td>
+                                <td>{{ t.description }}</td>
+                                <td><span class="badge badge-{{ t.category|lower }}">{{ t.category }}</span></td>
+                                <td class="txn-amount">{{ t.amount }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="empty-state">No expenses yet. Add your first one to get started.</p>
+                {% endif %}
+            </div>
+
+            <!-- Category breakdown -->
+            <div class="profile-card">
+                <h2 class="section-title">Spending by category</h2>
+                <ul class="cat-list">
+                    {% for c in categories %}
+                    <li class="cat-row">
+                        <div class="cat-meta">
+                            <span class="cat-name">{{ c.name }}</span>
+                            <span class="cat-total">{{ c.total }} <span class="cat-pct">{{ c.pct }}%</span></span>
+                        </div>
+                        <progress class="cat-bar" value="{{ c.pct }}" max="100" aria-label="{{ c.name }}: {{ c.pct }}% of total">{{ c.pct }}%</progress>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+        </div>
+    </div>
+</section>
+{% endblock %}
