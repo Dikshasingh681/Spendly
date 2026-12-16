@@ -1,6 +1,9 @@
-description	Create a spec file and feature branch for the next Spendly step
-argument-hint	Step number and feature name e.g. 2 registration
-allowed-tools	Read, Write, Glob, Bash(git:*)
+---
+description: Create a spec file and feature branch for the next Spendly step
+argument-hint: <step_number> <feature_name> e.g. 2 registration
+allowed-tools: Read, Write, Glob, Bash(git:*)
+---
+
 You are a senior developer spinning up a new feature for the Spendly expense tracker. Always follow the rules in CLAUDE.md.
 
 User input: $ARGUMENTS
