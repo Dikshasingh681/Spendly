@@ -1,6 +1,6 @@
 ---
 description: Create a single dummy user in the database
-allowed-tools: Read, Bash(python3:*)
+allowed-tools: Read, Bash(../venv/Scripts/python.exe:*)
 ---
 
 Read database/db.py to understand the users table 
@@ -27,3 +27,8 @@ Then write and run a Python script using Bash that:
    - id
    - name
    - email
+
+Run the script with the project venv's Python from the 
+`expense-tracker/` directory: `../venv/Scripts/python.exe <script>`. 
+Do not use `python3`; on Windows it is the Microsoft Store stub 
+and lacks the project's dependencies.
