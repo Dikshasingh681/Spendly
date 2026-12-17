@@ -156,3 +156,21 @@ def update_expense(expense_id, user_id, amount, category, date, description):
         return cursor.rowcount
     finally:
         conn.close()
+
+
+def delete_expense(expense_id, user_id):
+    """Delete an expense owned by user_id. Returns rows deleted (0 if not owned).
+
+    Note: app.py has a Flask view with the same name, so it imports this
+    helper under an alias (delete_expense_row) to avoid shadowing the route.
+    """
+    conn = get_db()
+    try:
+        cursor = conn.execute(
+            "DELETE FROM expenses WHERE id = ? AND user_id = ?",
+            (expense_id, user_id),
+        )
+        conn.commit()
+        return cursor.rowcount
+    finally:
+        conn.close()
