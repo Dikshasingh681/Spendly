@@ -1,91 +1,116 @@
 Spec: Add Expense
 Overview
-Step 7 makes the "+ Add expense" button on the profile page work. The /expenses/add route is currently a placeholder string. This step turns it into a form where a logged-in user enters an amount, category, date and optional description. The form posts to the same route, which validates the input on the server, inserts a row into the expenses table for session["user_id"], and redirects back to /profile with a success message. This is the first step where users create their own data. Steps 8 (edit) and 9 (delete) build on it.
+Step 7 lets a logged-in user submit a new expense through a dedicated form page at /expenses/add. The route already exists as a GET placeholder; this step upgrades it to a full GET + POST handler, inserts validated data into the expenses table, and redirects back to the profile page on success. A reusable insert_expense query helper is added to database/queries.py. An "Add Expense" button is added to profile.html so users can navigate to the form.
 
 Depends on
-Step 1: Database setup (expenses table, get_db(), CATEGORIES list)
-Step 2: Registration (users exist)
-Step 3: Login / Logout (session["user_id"] is set)
-Step 4: Profile page UI (the "+ Add expense" button already links to url_for('add_expense'))
-Step 5: Profile backend connection (recommended, so a new expense appears on /profile; the insert itself works without it)
-
+Step 1: Database setup (expenses table exists with all required columns)
+Step 3: Login / Logout (session["user_id"] is set and checked)
+Step 4 / 5: Profile page exists and is the natural redirect target after saving
 Routes
-GET /expenses/add — render the add-expense form — logged-in (already exists as a stub, upgrade it)
-POST /expenses/add — validate the form, insert the expense, redirect to /profile — logged-in
-Keep the route function name add_expense, because profile.html links to it with url_for('add_expense').
-
+GET /expenses/add — render the add-expense form — logged-in only
+POST /expenses/add — validate and insert the new expense — logged-in only
 Database changes
-No new tables or columns. The existing expenses table (id, user_id, amount, category, date, description, created_at) covers everything.
-
-Add a new DB helper to database/db.py:
-create_expense(user_id, amount, category, date, description) inserts a row into expenses and returns the new id. It uses a parameterised query and closes the connection in a finally block, like create_user().
+No database changes. The expenses table already has all required columns: id, user_id, amount, category, date, description, created_at.
 
 Templates
 Create: templates/add_expense.html
-- Extends base.html and uses static/css/expense.css through {% block head %}
-- Form posts to url_for('add_expense') and has these fields:
-  - amount: number input, step="0.01", min="0.01", required, with a ₹ prefix label
-  - category: a select built from the CATEGORIES list passed in by the view, required
-  - date: date input, required, defaults to today, max is today
-  - description: text input, optional, maxlength 200
-- On a validation error, show the flashed error inside the card (the same pattern as register.html, which overrides {% block flashes %}) and re-fill the fields with what the user entered
-- Has a "Cancel" link back to url_for('profile')
 
-Modify: none. The profile.html button already points at add_expense.
+Extends base.html
+Form with method="POST" and action="/expenses/add"
+Fields:
+amount — number input, step="0.01", min="0.01", required
+category — <select> with the 7 fixed options: Food, Transport, Bills, Health, Entertainment, Shopping, Other
+date — <input type="date">, required, defaults to today's date
+description — text input, optional, max 200 chars
+Submit button ("Save Expense") and a cancel link back to /profile
+Display flash/error message when validation fails, re-populating previous values
+Modify: templates/profile.html
+
+Add an "Add Expense" button/link pointing to /expenses/add (e.g., near the transaction table heading)
+Modify: templates/base.html — add "Add Expense" link in navbar visible only when session.user_id is set
 
 Files to change
-app.py:
-- Upgrade add_expense() to methods=["GET", "POST"]
-- Add a login guard that redirects to url_for('login') when there is no session["user_id"]
-- Add the validation and insert logic
-- On success, flash "Expense added." and redirect to url_for('profile')
-database/db.py: add create_expense()
-
+app.py — replace the GET-only placeholder at /expenses/add with a GET+POST handler:
+GET: render add_expense.html (redirect to login if not authenticated)
+POST: read form fields, validate, call insert_expense, redirect to /profile
+database/queries.py — add insert_expense(user_id, amount, category, date, description)
+templates/profile.html — add "Add Expense" button
 Files to create
-templates/add_expense.html
-static/css/expense.css: form layout for the expense pages. Steps 8 and 9 reuse it.
-tests/test_add_expense.py
-
+templates/add_expense.html — the add-expense form template
 New dependencies
 No new dependencies.
 
 Rules for implementation
-- No SQLAlchemy or ORMs. Use raw sqlite3 through get_db() only.
-- Use parameterised queries only. Never format values into SQL with f-strings.
-- Passwords are hashed with werkzeug. This step doesn't touch passwords, so don't change the auth code.
-- Use CSS variables from style.css. Never hardcode hex values, and use no inline styles.
-- All templates extend base.html.
-- Use url_for() for every internal link.
-- The expense's user_id always comes from session["user_id"], never from form data.
-- Server-side validation must check all of these:
-  - amount is present, parses as a float, and is > 0. Round it to 2 decimals before storing.
-  - category is one of database.db.CATEGORIES.
-  - date is present, parses as YYYY-MM-DD, and is not in the future.
-  - description is optional. Strip whitespace, store NULL when empty, and allow at most 200 characters.
-- On a validation failure, re-render the form with a flashed error and the entered values. Don't redirect, and don't insert anything.
-- Currency is always shown as ₹.
-
+No SQLAlchemy or ORMs — raw sqlite3 only via get_db()
+Parameterised queries only — never string-format values into SQL
+Foreign keys PRAGMA must be enabled on every connection (already done in get_db())
+Unauthenticated access to both GET and POST /expenses/add must redirect to /login
+Validation rules for POST:
+amount: required, must be a positive number greater than 0 (parse with float(); catch ValueError)
+category: required, must be one of the 7 fixed categories (reject anything else)
+date: required, must be a valid YYYY-MM-DD date (parse with datetime.strptime)
+description: optional; strip whitespace; store None if blank
+On any validation error, re-render the form with the error message and the previously submitted values pre-filled
+After successful insert, redirect to url_for("profile") — do NOT render the form again
+Use CSS variables — never hardcode hex values
+All templates extend base.html
+No inline styles
+Currency must always display as ₹ — never £ or $
 Tests to write
 File: tests/test_add_expense.py
-- GET /expenses/add without logging in → 302 to /login
-- POST /expenses/add without logging in → 302 to /login, and no row is inserted
-- GET /expenses/add while logged in → 200, and every category is in the select
-- POST with valid data → 302 to /profile, and the row exists with the correct user_id, amount, category, date and description
-- POST with amount 0, a negative amount, or a non-numeric amount → 200 with an error, and no row is inserted
-- POST with a category not in CATEGORIES → 200 with an error, and no row is inserted
-- POST with a missing date, a malformed date, or a future date → 200 with an error, and no row is inserted
-- POST with an empty description → the row is inserted with description NULL
 
+Unit tests
+Function	Input	Expected output
+insert_expense	valid user_id, amount=50.0, category="Food", date="2026-03-20", description="Lunch"	row inserted; querying the DB returns the new row
+insert_expense	description=None	row inserted with description stored as NULL
+Route tests
+GET /expenses/add — unauthenticated:
+
+Redirects to /login (302)
+GET /expenses/add — authenticated:
+
+Returns 200
+Response body contains the category <select> with all 7 options
+Response body contains <form with method POST
+POST /expenses/add — unauthenticated:
+
+Redirects to /login (302)
+POST /expenses/add — authenticated, valid data (amount=50.0, category=Food, date=2026-03-20, description=Lunch):
+
+Redirects to /profile (302)
+New expense row exists in the database for the test user
+POST /expenses/add — authenticated, missing amount:
+
+Returns 200 (re-renders form)
+Response body contains an error message
+POST /expenses/add — authenticated, amount = 0:
+
+Returns 200 (re-renders form)
+Response body contains an error message
+POST /expenses/add — authenticated, non-numeric amount:
+
+Returns 200 (re-renders form)
+Response body contains an error message
+POST /expenses/add — authenticated, invalid category (not in fixed list):
+
+Returns 200 (re-renders form)
+Response body contains an error message
+POST /expenses/add — authenticated, invalid date string:
+
+Returns 200 (re-renders form)
+Response body contains an error message
+POST /expenses/add — authenticated, no description (optional field):
+
+Redirects to /profile (302)
+Row inserted with description = NULL
 Definition of done
-[ ] Clicking "+ Add expense" on /profile opens the form instead of placeholder text
-[ ] Visiting /expenses/add while logged out redirects to /login
-[ ] The category dropdown lists all 7 categories (Food, Transport, Bills, Health, Entertainment, Shopping, Other)
-[ ] The date field defaults to today
-[ ] Submitting valid data redirects to /profile and shows "Expense added."
-[ ] The new row is in spendly.db with the logged-in user's id
-[ ] Submitting an amount of 0 or a negative amount re-renders the form with an error, keeps the entered values, and inserts nothing
-[ ] Submitting a future date re-renders the form with an error
-[ ] Submitting a category edited outside the list (for example, through dev tools) is rejected
-[ ] "Cancel" returns to /profile without inserting anything
-[ ] The page uses the site's fonts and colours, with no hardcoded hex values
-[ ] pytest passes
+ Visiting /expenses/add while logged out redirects to /login
+ Visiting /expenses/add while logged in shows a form with amount, category, date, and description fields
+ The category dropdown contains exactly: Food, Transport, Bills, Health, Entertainment, Shopping, Other
+ Submitting a valid expense redirects to /profile and the new expense appears in the transaction list
+ Submitting with a missing or zero amount re-renders the form with an error and previously entered values retained
+ Submitting with an invalid category re-renders the form with an error
+ Submitting with an invalid date re-renders the form with an error
+ Submitting without a description saves the expense with no description (no error)
+ The "Add Expense" button on the profile page navigates to /expenses/add
+ Navbar shows "Add Expense" link when logged in
