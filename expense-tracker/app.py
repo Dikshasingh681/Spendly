@@ -1,4 +1,6 @@
+import calendar
 import sqlite3
+from datetime import date, datetime
 
 from flask import (
     Flask,
@@ -13,9 +15,30 @@ from flask import (
 from werkzeug.security import check_password_hash
 
 from database.db import create_user, get_db, get_user_by_email, init_db, seed_db
+from database.queries import (
+    get_category_breakdown,
+    get_recent_transactions,
+    get_summary_stats,
+    get_user_by_id,
+)
 
 app = Flask(__name__)
 app.secret_key = "dev-spendly-secret-change-me"  # dev only; needed for flash()
+
+
+@app.template_filter("inr")
+def format_inr(amount):
+    """Format a number as rupees, e.g. 5437 -> '₹5,437.00'."""
+    return f"₹{amount or 0:,.2f}"
+
+
+@app.template_filter("display_date")
+def format_display_date(iso_date):
+    """Turn '2026-12-05' into '05 Dec 2026'; leave anything unparseable as-is."""
+    try:
+        return datetime.strptime(iso_date, "%Y-%m-%d").strftime("%d %b %Y")
+    except (TypeError, ValueError):
+        return iso_date
 
 with app.app_context():
     init_db()
@@ -119,39 +142,26 @@ def profile():
     if not session.get("user_id"):
         return redirect(url_for("login"))
 
-    # Placeholder data — replaced by real queries in Step 5.
-    # Mirrors the demo expenses in database/db.py seed_db().
-    user = {
-        "name": "Demo User",
-        "email": "demo@spendly.com",
-        "initials": "DU",
-        "member_since": "January 2026",
-    }
-    stats = {
-        "total_spent": "₹5,437.00",
-        "transactions": 8,
-        "top_category": "Bills",
-    }
-    transactions = [
-        {"date": "15 Dec 2026", "description": "Dinner out", "category": "Food", "amount": "₹320.00"},
-        {"date": "13 Dec 2026", "description": "Gift wrap", "category": "Other", "amount": "₹200.00"},
-        {"date": "11 Dec 2026", "description": "New shoes", "category": "Shopping", "amount": "₹1,299.00"},
-        {"date": "09 Dec 2026", "description": "Movie tickets", "category": "Entertainment", "amount": "₹499.00"},
-        {"date": "07 Dec 2026", "description": "Pharmacy", "category": "Health", "amount": "₹650.00"},
-        {"date": "05 Dec 2026", "description": "Electricity bill", "category": "Bills", "amount": "₹1,899.00"},
-        {"date": "03 Dec 2026", "description": "Metro card recharge", "category": "Transport", "amount": "₹120.00"},
-        {"date": "01 Dec 2026", "description": "Groceries", "category": "Food", "amount": "₹450.00"},
-    ]
-    # pct = share of total spent, used for the progress bars.
-    categories = [
-        {"name": "Bills", "total": "₹1,899.00", "pct": 35},
-        {"name": "Shopping", "total": "₹1,299.00", "pct": 24},
-        {"name": "Food", "total": "₹770.00", "pct": 14},
-        {"name": "Health", "total": "₹650.00", "pct": 12},
-        {"name": "Entertainment", "total": "₹499.00", "pct": 9},
-        {"name": "Other", "total": "₹200.00", "pct": 4},
-        {"name": "Transport", "total": "₹120.00", "pct": 2},
-    ]
+    user_id = session["user_id"]
+    user = get_user_by_id(user_id)
+    if user is None:
+        # Stale session (e.g. the DB was reset): force a fresh login.
+        session.clear()
+        return redirect(url_for("login"))
+
+    date_from, date_to, error = parse_date_range(request.args)
+    if error:
+        flash(error, "error")
+
+    stats = get_summary_stats(user_id, date_from=date_from, date_to=date_to)
+    transactions = get_recent_transactions(
+        user_id, date_from=date_from, date_to=date_to
+    )
+    categories = get_category_breakdown(user_id, date_from=date_from, date_to=date_to)
+
+    today = current_date()
+    presets = build_presets(today, date_from, date_to)
+    custom_active = bool(date_from) and not any(p["active"] for p in presets)
 
     return render_template(
         "profile.html",
@@ -159,7 +169,71 @@ def profile():
         stats=stats,
         transactions=transactions,
         categories=categories,
+        presets=presets,
+        date_from=date_from or "",
+        date_to=date_to or "",
+        custom_active=custom_active,
+        today=today.isoformat(),
     )
+
+
+# ------------------------------------------------------------------ #
+# Profile date filter helpers                                         #
+# ------------------------------------------------------------------ #
+
+def current_date():
+    """Today's date; a function so tests can pin it."""
+    return date.today()
+
+
+def months_ago(d, n):
+    """Same day n calendar months before d, clamped to the month's last day."""
+    year, month = divmod(d.year * 12 + (d.month - 1) - n, 12)
+    month += 1
+    day = min(d.day, calendar.monthrange(year, month)[1])
+    return date(year, month, day)
+
+
+def parse_date_range(args):
+    """Read date_from/date_to from query args.
+
+    Returns (date_from, date_to, error) as ISO strings. The filter is only
+    applied when both are well-formed dates; a malformed or missing value
+    silently means "all time". A reversed range also means "all time", but
+    with an error message for the user.
+    """
+    try:
+        d_from = datetime.strptime(args.get("date_from", ""), "%Y-%m-%d").date()
+        d_to = datetime.strptime(args.get("date_to", ""), "%Y-%m-%d").date()
+    except ValueError:
+        return None, None, None
+
+    if d_from > d_to:
+        return None, None, "Start date must be before end date."
+    return d_from.isoformat(), d_to.isoformat(), None
+
+
+def build_presets(today, date_from, date_to):
+    """Quick-select ranges for the filter bar, with the active one marked."""
+    ranges = [
+        ("This Month", today.replace(day=1), today),
+        ("Last 3 Months", months_ago(today, 3), today),
+        ("Last 6 Months", months_ago(today, 6), today),
+    ]
+    presets = []
+    for label, start, end in ranges:
+        start, end = start.isoformat(), end.isoformat()
+        presets.append({
+            "label": label,
+            "url": url_for("profile", date_from=start, date_to=end),
+            "active": (date_from, date_to) == (start, end),
+        })
+    presets.append({
+        "label": "All Time",
+        "url": url_for("profile"),
+        "active": date_from is None,
+    })
+    return presets
 
 
 # ------------------------------------------------------------------ #

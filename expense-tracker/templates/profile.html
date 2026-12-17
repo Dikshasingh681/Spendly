@@ -21,15 +21,39 @@
             <a href="{{ url_for('add_expense') }}" class="btn-primary profile-action">+ Add expense</a>
         </div>
 
+        <!-- Date filter -->
+        <div class="profile-card filter-bar">
+            <nav class="filter-presets" aria-label="Date range presets">
+                {% for p in presets %}
+                <a href="{{ p.url }}" class="filter-preset{% if p.active %} is-active{% endif %}"
+                   {% if p.active %}aria-current="true"{% endif %}>{{ p.label }}</a>
+                {% endfor %}
+            </nav>
+            <form method="GET" action="{{ url_for('profile') }}"
+                  class="filter-custom{% if custom_active %} is-active{% endif %}">
+                <label class="filter-field">
+                    <span class="filter-label">From</span>
+                    <input type="date" name="date_from" class="form-input filter-input"
+                           value="{{ date_from }}" max="{{ today }}" required>
+                </label>
+                <label class="filter-field">
+                    <span class="filter-label">To</span>
+                    <input type="date" name="date_to" class="form-input filter-input"
+                           value="{{ date_to }}" max="{{ today }}" required>
+                </label>
+                <button type="submit" class="btn-primary filter-apply">Apply</button>
+            </form>
+        </div>
+
         <!-- Summary stats -->
         <div class="stats-row">
             <div class="profile-card stat-card">
                 <span class="stat-label">Total spent</span>
-                <span class="stat-value">{{ stats.total_spent }}</span>
+                <span class="stat-value">{{ stats.total_spent|inr }}</span>
             </div>
             <div class="profile-card stat-card">
                 <span class="stat-label">Transactions</span>
-                <span class="stat-value">{{ stats.transactions }}</span>
+                <span class="stat-value">{{ stats.transaction_count }}</span>
             </div>
             <div class="profile-card stat-card">
                 <span class="stat-label">Top category</span>
@@ -56,10 +80,10 @@
                         <tbody>
                             {% for t in transactions %}
                             <tr>
-                                <td class="txn-date">{{ t.date }}</td>
-                                <td>{{ t.description }}</td>
+                                <td class="txn-date">{{ t.date|display_date }}</td>
+                                <td>{{ t.description or "—" }}</td>
                                 <td><span class="badge badge-{{ t.category|lower }}">{{ t.category }}</span></td>
-                                <td class="txn-amount">{{ t.amount }}</td>
+                                <td class="txn-amount">{{ t.amount|inr }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -73,17 +97,21 @@
             <!-- Category breakdown -->
             <div class="profile-card">
                 <h2 class="section-title">Spending by category</h2>
+                {% if categories %}
                 <ul class="cat-list">
                     {% for c in categories %}
                     <li class="cat-row">
                         <div class="cat-meta">
                             <span class="cat-name">{{ c.name }}</span>
-                            <span class="cat-total">{{ c.total }} <span class="cat-pct">{{ c.pct }}%</span></span>
+                            <span class="cat-total">{{ c.amount|inr }} <span class="cat-pct">{{ c.pct }}%</span></span>
                         </div>
                         <progress class="cat-bar" value="{{ c.pct }}" max="100" aria-label="{{ c.name }}: {{ c.pct }}% of total">{{ c.pct }}%</progress>
                     </li>
                     {% endfor %}
                 </ul>
+                {% else %}
+                <p class="empty-state">Your spending breakdown will appear here.</p>
+                {% endif %}
             </div>
 
         </div>
