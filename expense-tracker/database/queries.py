@@ -1,4 +1,4 @@
-"""Read-only query helpers for the profile page.
+"""Query helpers for the profile page and single-expense edits.
 
 Pure data access: no Flask imports. Each helper opens its own connection
 via get_db() and closes it before returning. Amounts are returned as
@@ -124,3 +124,35 @@ def get_category_breakdown(user_id, date_from=None, date_to=None):
     # Largest category (first row) absorbs any rounding remainder.
     breakdown[0]["pct"] += 100 - sum(c["pct"] for c in breakdown)
     return breakdown
+
+
+# ------------------------------------------------------------------ #
+# Single-expense helpers (Step 8: edit expense)                       #
+# ------------------------------------------------------------------ #
+
+def get_expense_by_id(expense_id, user_id):
+    """Return the expense row if it exists and belongs to user_id, else None."""
+    conn = get_db()
+    try:
+        return conn.execute(
+            "SELECT id, user_id, amount, category, date, description "
+            "FROM expenses WHERE id = ? AND user_id = ?",
+            (expense_id, user_id),
+        ).fetchone()
+    finally:
+        conn.close()
+
+
+def update_expense(expense_id, user_id, amount, category, date, description):
+    """Update an expense owned by user_id. Returns rows changed (0 if not owned)."""
+    conn = get_db()
+    try:
+        cursor = conn.execute(
+            "UPDATE expenses SET amount = ?, category = ?, date = ?, description = ? "
+            "WHERE id = ? AND user_id = ?",
+            (amount, category, date, description, expense_id, user_id),
+        )
+        conn.commit()
+        return cursor.rowcount
+    finally:
+        conn.close()

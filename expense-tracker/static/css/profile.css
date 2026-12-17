@@ -233,6 +233,18 @@
 
 .txn-table th.txn-amount { color: var(--ink-muted); font-weight: 500; }
 
+.txn-table .txn-actions { text-align: right; }
+
+.txn-action {
+    color: var(--accent);
+    font-size: 0.85rem;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.txn-action:hover,
+.txn-action:focus-visible { text-decoration: underline; }
+
 .empty-state {
     color: var(--ink-muted);
     font-size: 0.9rem;
