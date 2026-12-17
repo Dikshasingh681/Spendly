@@ -1,4 +1,6 @@
+import math
 import sqlite3
+from datetime import date
 
 from flask import (
     Flask,
@@ -12,7 +14,15 @@ from flask import (
 )
 from werkzeug.security import check_password_hash
 
-from database.db import create_user, get_db, get_user_by_email, init_db, seed_db
+from database.db import (
+    CATEGORIES,
+    create_expense,
+    create_user,
+    get_db,
+    get_user_by_email,
+    init_db,
+    seed_db,
+)
 
 app = Flask(__name__)
 app.secret_key = "dev-spendly-secret-change-me"  # dev only; needed for flash()
@@ -167,9 +177,64 @@ def profile():
 # ------------------------------------------------------------------ #
 
 
-@app.route("/expenses/add")
+@app.route("/expenses/add", methods=["GET", "POST"])
 def add_expense():
-    return "Add expense — coming in Step 7"
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    today = date.today().isoformat()
+
+    if request.method == "GET":
+        return render_template(
+            "add_expense.html", categories=CATEGORIES, form={"date": today}, today=today
+        )
+
+    form = {
+        "amount": request.form.get("amount", "").strip(),
+        "category": request.form.get("category", ""),
+        "date": request.form.get("date", "").strip(),
+        "description": request.form.get("description", "").strip(),
+    }
+
+    error = None
+    amount = None
+    try:
+        amount = round(float(form["amount"]), 2)
+    except ValueError:
+        pass
+
+    expense_date = None
+    try:
+        expense_date = date.fromisoformat(form["date"])
+    except ValueError:
+        pass
+
+    if amount is None or not math.isfinite(amount) or amount <= 0:
+        error = "Amount must be a number greater than 0."
+    elif form["category"] not in CATEGORIES:
+        error = "Please choose a valid category."
+    elif expense_date is None:
+        error = "Please enter a valid date."
+    elif expense_date > date.today():
+        error = "Date cannot be in the future."
+    elif len(form["description"]) > 200:
+        error = "Description must be 200 characters or fewer."
+
+    if error:
+        flash(error, "error")
+        return render_template(
+            "add_expense.html", categories=CATEGORIES, form=form, today=today
+        )
+
+    create_expense(
+        session["user_id"],
+        amount,
+        form["category"],
+        expense_date.isoformat(),
+        form["description"] or None,
+    )
+    flash("Expense added.", "success")
+    return redirect(url_for("profile"))
 
 
 @app.route("/expenses/<int:id>/edit")
