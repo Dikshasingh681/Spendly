@@ -1,5 +1,6 @@
+import calendar
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime
 
 from flask import (
     Flask,
@@ -148,9 +149,19 @@ def profile():
         session.clear()
         return redirect(url_for("login"))
 
-    stats = get_summary_stats(user_id)
-    transactions = get_recent_transactions(user_id)
-    categories = get_category_breakdown(user_id)
+    date_from, date_to, error = parse_date_range(request.args)
+    if error:
+        flash(error, "error")
+
+    stats = get_summary_stats(user_id, date_from=date_from, date_to=date_to)
+    transactions = get_recent_transactions(
+        user_id, date_from=date_from, date_to=date_to
+    )
+    categories = get_category_breakdown(user_id, date_from=date_from, date_to=date_to)
+
+    today = current_date()
+    presets = build_presets(today, date_from, date_to)
+    custom_active = bool(date_from) and not any(p["active"] for p in presets)
 
     return render_template(
         "profile.html",
@@ -158,7 +169,71 @@ def profile():
         stats=stats,
         transactions=transactions,
         categories=categories,
+        presets=presets,
+        date_from=date_from or "",
+        date_to=date_to or "",
+        custom_active=custom_active,
+        today=today.isoformat(),
     )
+
+
+# ------------------------------------------------------------------ #
+# Profile date filter helpers                                         #
+# ------------------------------------------------------------------ #
+
+def current_date():
+    """Today's date; a function so tests can pin it."""
+    return date.today()
+
+
+def months_ago(d, n):
+    """Same day n calendar months before d, clamped to the month's last day."""
+    year, month = divmod(d.year * 12 + (d.month - 1) - n, 12)
+    month += 1
+    day = min(d.day, calendar.monthrange(year, month)[1])
+    return date(year, month, day)
+
+
+def parse_date_range(args):
+    """Read date_from/date_to from query args.
+
+    Returns (date_from, date_to, error) as ISO strings. The filter is only
+    applied when both are well-formed dates; a malformed or missing value
+    silently means "all time". A reversed range also means "all time", but
+    with an error message for the user.
+    """
+    try:
+        d_from = datetime.strptime(args.get("date_from", ""), "%Y-%m-%d").date()
+        d_to = datetime.strptime(args.get("date_to", ""), "%Y-%m-%d").date()
+    except ValueError:
+        return None, None, None
+
+    if d_from > d_to:
+        return None, None, "Start date must be before end date."
+    return d_from.isoformat(), d_to.isoformat(), None
+
+
+def build_presets(today, date_from, date_to):
+    """Quick-select ranges for the filter bar, with the active one marked."""
+    ranges = [
+        ("This Month", today.replace(day=1), today),
+        ("Last 3 Months", months_ago(today, 3), today),
+        ("Last 6 Months", months_ago(today, 6), today),
+    ]
+    presets = []
+    for label, start, end in ranges:
+        start, end = start.isoformat(), end.isoformat()
+        presets.append({
+            "label": label,
+            "url": url_for("profile", date_from=start, date_to=end),
+            "active": (date_from, date_to) == (start, end),
+        })
+    presets.append({
+        "label": "All Time",
+        "url": url_for("profile"),
+        "active": date_from is None,
+    })
+    return presets
 
 
 # ------------------------------------------------------------------ #

@@ -2,6 +2,7 @@ from datetime import date
 
 import pytest
 
+import app as app_module
 import database.db as db
 from database.queries import (
     get_category_breakdown,
@@ -173,3 +174,129 @@ def test_profile_with_stale_session_logs_out(client, app):
     resp = client.get("/profile")
     assert resp.status_code == 302
     assert resp.headers["Location"].endswith("/login")
+
+
+# ------------------------------------------------------------------ #
+# Step 6: date-range filter                                           #
+# ------------------------------------------------------------------ #
+
+FILTER_EMAIL = "filter@example.com"
+FILTER_PASSWORD = "pw-123456"
+
+
+@pytest.fixture
+def dated_user_id(app):
+    """A user with expenses on fixed dates spanning three months."""
+    uid = db.create_user("Filter User", FILTER_EMAIL, FILTER_PASSWORD)
+    add_expense(uid, 100, "Food", on="2026-10-15", description="October lunch")
+    add_expense(uid, 200, "Bills", on="2026-11-01", description="November rent")
+    add_expense(uid, 300, "Food", on="2026-11-30", description="November dinner")
+    add_expense(uid, 400, "Health", on="2026-12-10", description="December meds")
+    return uid
+
+
+@pytest.fixture
+def fixed_today(monkeypatch):
+    monkeypatch.setattr(app_module, "current_date", lambda: date(2026, 12, 17))
+    return date(2026, 12, 17)
+
+
+def test_filter_bounds_are_inclusive(dated_user_id):
+    stats = get_summary_stats(dated_user_id, date_from="2026-11-01", date_to="2026-11-30")
+    assert stats == {"total_spent": 500.0, "transaction_count": 2, "top_category": "Food"}
+    txns = get_recent_transactions(dated_user_id, date_from="2026-11-01", date_to="2026-11-30")
+    assert [t["description"] for t in txns] == ["November dinner", "November rent"]
+
+
+def test_filter_needs_both_bounds(dated_user_id):
+    # A single bound is ignored: same as unfiltered (Step 5 behaviour).
+    assert get_summary_stats(dated_user_id, date_from="2026-12-01")["transaction_count"] == 4
+    assert get_summary_stats(dated_user_id, date_to="2026-10-31")["transaction_count"] == 4
+
+
+def test_filter_breakdown_pct_sums_to_100(dated_user_id):
+    breakdown = get_category_breakdown(dated_user_id, date_from="2026-11-01", date_to="2026-12-31")
+    assert [c["name"] for c in breakdown] == ["Health", "Food", "Bills"]
+    assert sum(c["pct"] for c in breakdown) == 100
+
+
+def test_filter_empty_range(dated_user_id):
+    args = {"date_from": "2025-01-01", "date_to": "2025-01-31"}
+    assert get_summary_stats(dated_user_id, **args) == {
+        "total_spent": 0, "transaction_count": 0, "top_category": "—",
+    }
+    assert get_recent_transactions(dated_user_id, **args) == []
+    assert get_category_breakdown(dated_user_id, **args) == []
+
+
+def test_filter_never_includes_other_users(dated_user_id, empty_user_id):
+    add_expense(empty_user_id, 999, "Food", on="2026-11-15")
+    stats = get_summary_stats(dated_user_id, date_from="2026-11-01", date_to="2026-11-30")
+    assert stats["total_spent"] == 500.0
+
+
+def test_months_ago_handles_year_and_month_end():
+    assert app_module.months_ago(date(2026, 12, 17), 3) == date(2026, 9, 17)
+    assert app_module.months_ago(date(2026, 2, 10), 6) == date(2025, 8, 10)
+    assert app_module.months_ago(date(2026, 5, 31), 3) == date(2026, 2, 28)
+
+
+def test_profile_filter_requires_login(client):
+    resp = client.get("/profile?date_from=2026-11-01&date_to=2026-11-30")
+    assert resp.status_code == 302
+    assert resp.headers["Location"].endswith("/login")
+
+
+def test_profile_custom_range(client, dated_user_id, fixed_today):
+    login(client, FILTER_EMAIL, FILTER_PASSWORD)
+    html = client.get("/profile?date_from=2026-11-01&date_to=2026-11-30").get_data(as_text=True)
+    assert "₹500.00" in html
+    assert '<span class="stat-value">2</span>' in html
+    assert "November rent" in html and "November dinner" in html
+    assert "October lunch" not in html and "December meds" not in html
+    # Inputs reflect the active range; custom form highlighted, no preset active.
+    assert 'value="2026-11-01"' in html and 'value="2026-11-30"' in html
+    assert 'class="filter-custom is-active"' in html
+    assert "filter-preset is-active" not in html
+
+
+def test_profile_malformed_date_falls_back_silently(client, dated_user_id, fixed_today):
+    login(client, FILTER_EMAIL, FILTER_PASSWORD)
+    resp = client.get("/profile?date_from=not-a-date&date_to=2026-11-30")
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert "₹1,000.00" in html
+    assert "Start date must be before end date." not in html
+
+
+def test_profile_reversed_range_flashes_and_falls_back(client, dated_user_id, fixed_today):
+    login(client, FILTER_EMAIL, FILTER_PASSWORD)
+    resp = client.get("/profile?date_from=2026-12-10&date_to=2026-11-01")
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert "Start date must be before end date." in html
+    assert "₹1,000.00" in html
+
+
+def test_profile_empty_range_shows_zeros(client, dated_user_id, fixed_today):
+    login(client, FILTER_EMAIL, FILTER_PASSWORD)
+    html = client.get("/profile?date_from=2025-01-01&date_to=2025-01-31").get_data(as_text=True)
+    assert "₹0.00" in html
+    assert '<span class="stat-value">0</span>' in html
+    assert 'class="cat-row"' not in html
+
+
+def test_profile_presets(client, dated_user_id, fixed_today):
+    login(client, FILTER_EMAIL, FILTER_PASSWORD)
+    html = client.get("/profile").get_data(as_text=True)
+    assert 'href="/profile?date_from=2026-12-01&amp;date_to=2026-12-17"' in html
+    assert 'href="/profile?date_from=2026-09-17&amp;date_to=2026-12-17"' in html
+    assert 'href="/profile?date_from=2026-06-17&amp;date_to=2026-12-17"' in html
+    # No params: All Time is the active preset and everything is shown.
+    assert 'aria-current="true">All Time' in html
+    assert "₹1,000.00" in html
+
+    html = client.get("/profile?date_from=2026-12-01&date_to=2026-12-17").get_data(as_text=True)
+    assert 'aria-current="true">This Month' in html
+    assert "₹400.00" in html
+    assert 'class="filter-custom is-active"' not in html

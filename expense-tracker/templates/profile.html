@@ -21,6 +21,30 @@
             <a href="{{ url_for('add_expense') }}" class="btn-primary profile-action">+ Add expense</a>
         </div>
 
+        <!-- Date filter -->
+        <div class="profile-card filter-bar">
+            <nav class="filter-presets" aria-label="Date range presets">
+                {% for p in presets %}
+                <a href="{{ p.url }}" class="filter-preset{% if p.active %} is-active{% endif %}"
+                   {% if p.active %}aria-current="true"{% endif %}>{{ p.label }}</a>
+                {% endfor %}
+            </nav>
+            <form method="GET" action="{{ url_for('profile') }}"
+                  class="filter-custom{% if custom_active %} is-active{% endif %}">
+                <label class="filter-field">
+                    <span class="filter-label">From</span>
+                    <input type="date" name="date_from" class="form-input filter-input"
+                           value="{{ date_from }}" max="{{ today }}" required>
+                </label>
+                <label class="filter-field">
+                    <span class="filter-label">To</span>
+                    <input type="date" name="date_to" class="form-input filter-input"
+                           value="{{ date_to }}" max="{{ today }}" required>
+                </label>
+                <button type="submit" class="btn-primary filter-apply">Apply</button>
+            </form>
+        </div>
+
         <!-- Summary stats -->
         <div class="stats-row">
             <div class="profile-card stat-card">
