@@ -24,6 +24,7 @@ from database.db import (
     init_db,
     seed_db,
 )
+from database.queries import delete_expense as delete_expense_row
 from database.queries import (
     get_category_breakdown,
     get_expense_by_id,
@@ -248,7 +249,7 @@ def build_presets(today, date_from, date_to):
 
 
 # ------------------------------------------------------------------ #
-# Placeholder routes — students will implement these                  #
+# Expense routes                                                      #
 # ------------------------------------------------------------------ #
 
 
@@ -386,9 +387,18 @@ def edit_expense(id):
     return redirect(url_for("profile"))
 
 
-@app.route("/expenses/<int:id>/delete")
+@app.route("/expenses/<int:id>/delete", methods=["POST"])
 def delete_expense(id):
-    return "Delete expense — coming in Step 9"
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    user_id = session["user_id"]
+    if get_expense_by_id(id, user_id) is None:
+        abort(404)
+
+    delete_expense_row(id, user_id)
+    flash("Expense deleted.", "success")
+    return redirect(url_for("profile"))
 
 
 if __name__ == "__main__":
