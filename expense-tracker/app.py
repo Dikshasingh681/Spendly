@@ -26,9 +26,11 @@ from database.db import (
 )
 from database.queries import (
     get_category_breakdown,
+    get_expense_by_id,
     get_recent_transactions,
     get_summary_stats,
     get_user_by_id,
+    update_expense,
 )
 
 app = Flask(__name__)
@@ -250,6 +252,58 @@ def build_presets(today, date_from, date_to):
 # ------------------------------------------------------------------ #
 
 
+# ------------------------------------------------------------------ #
+# Expense form helpers (shared by add and edit)                       #
+# ------------------------------------------------------------------ #
+
+def read_expense_form(form_data):
+    """Pull the four expense fields out of request.form, stripped."""
+    return {
+        "amount": form_data.get("amount", "").strip(),
+        "category": form_data.get("category", ""),
+        "date": form_data.get("date", "").strip(),
+        "description": form_data.get("description", "").strip(),
+    }
+
+
+def validate_expense_form(form):
+    """Validate a read_expense_form() dict.
+
+    Returns (cleaned, error). On success error is None and cleaned holds
+    amount (float, 2 dp), category, date (ISO string) and description
+    (str or None). On failure cleaned is None and error is a user message.
+    """
+    amount = None
+    try:
+        amount = round(float(form["amount"]), 2)
+    except ValueError:
+        pass
+
+    expense_date = None
+    try:
+        expense_date = datetime.strptime(form["date"], "%Y-%m-%d").date()
+    except ValueError:
+        pass
+
+    if amount is None or not math.isfinite(amount) or amount <= 0:
+        return None, "Amount must be a number greater than 0."
+    if form["category"] not in CATEGORIES:
+        return None, "Please choose a valid category."
+    if expense_date is None:
+        return None, "Please enter a valid date."
+    if expense_date > date.today():
+        return None, "Date cannot be in the future."
+    if len(form["description"]) > 200:
+        return None, "Description must be 200 characters or fewer."
+
+    return {
+        "amount": amount,
+        "category": form["category"],
+        "date": expense_date.isoformat(),
+        "description": form["description"] or None,
+    }, None
+
+
 @app.route("/expenses/add", methods=["GET", "POST"])
 def add_expense():
     if not session.get("user_id"):
@@ -262,37 +316,8 @@ def add_expense():
             "add_expense.html", categories=CATEGORIES, form={"date": today}, today=today
         )
 
-    form = {
-        "amount": request.form.get("amount", "").strip(),
-        "category": request.form.get("category", ""),
-        "date": request.form.get("date", "").strip(),
-        "description": request.form.get("description", "").strip(),
-    }
-
-    error = None
-    amount = None
-    try:
-        amount = round(float(form["amount"]), 2)
-    except ValueError:
-        pass
-
-    expense_date = None
-    try:
-        expense_date = date.fromisoformat(form["date"])
-    except ValueError:
-        pass
-
-    if amount is None or not math.isfinite(amount) or amount <= 0:
-        error = "Amount must be a number greater than 0."
-    elif form["category"] not in CATEGORIES:
-        error = "Please choose a valid category."
-    elif expense_date is None:
-        error = "Please enter a valid date."
-    elif expense_date > date.today():
-        error = "Date cannot be in the future."
-    elif len(form["description"]) > 200:
-        error = "Description must be 200 characters or fewer."
-
+    form = read_expense_form(request.form)
+    cleaned, error = validate_expense_form(form)
     if error:
         flash(error, "error")
         return render_template(
@@ -301,18 +326,64 @@ def add_expense():
 
     create_expense(
         session["user_id"],
-        amount,
-        form["category"],
-        expense_date.isoformat(),
-        form["description"] or None,
+        cleaned["amount"],
+        cleaned["category"],
+        cleaned["date"],
+        cleaned["description"],
     )
     flash("Expense added.", "success")
     return redirect(url_for("profile"))
 
 
-@app.route("/expenses/<int:id>/edit")
+@app.route("/expenses/<int:id>/edit", methods=["GET", "POST"])
 def edit_expense(id):
-    return "Edit expense — coming in Step 8"
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    user_id = session["user_id"]
+    expense = get_expense_by_id(id, user_id)
+    if expense is None:
+        abort(404)
+
+    today = date.today().isoformat()
+
+    if request.method == "GET":
+        form = {
+            "amount": f"{expense['amount']:.2f}",
+            "category": expense["category"],
+            "date": expense["date"],
+            "description": expense["description"] or "",
+        }
+        return render_template(
+            "edit_expense.html",
+            expense=expense,
+            categories=CATEGORIES,
+            form=form,
+            today=today,
+        )
+
+    form = read_expense_form(request.form)
+    cleaned, error = validate_expense_form(form)
+    if error:
+        flash(error, "error")
+        return render_template(
+            "edit_expense.html",
+            expense=expense,
+            categories=CATEGORIES,
+            form=form,
+            today=today,
+        )
+
+    update_expense(
+        id,
+        user_id,
+        cleaned["amount"],
+        cleaned["category"],
+        cleaned["date"],
+        cleaned["description"],
+    )
+    flash("Expense updated.", "success")
+    return redirect(url_for("profile"))
 
 
 @app.route("/expenses/<int:id>/delete")
